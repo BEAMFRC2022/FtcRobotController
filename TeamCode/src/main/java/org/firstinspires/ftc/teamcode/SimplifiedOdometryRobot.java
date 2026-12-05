@@ -71,10 +71,18 @@ public class SimplifiedOdometryRobot {
     public void moveRobot(double drive, double strafe, double yaw) {
         double denominator = Math.max(Math.abs(drive) + Math.abs(strafe) + Math.abs(yaw), 1.0);
         
-        frontLeftPower  = (drive + strafe + yaw) / denominator;
-        backLeftPower   = (drive - strafe + yaw) / denominator;
-        frontRightPower = (drive - strafe - yaw) / denominator;
-        backRightPower  = (drive + strafe - yaw) / denominator;
+        // Invert drive so pushing stick forward makes the robot go forward correctly
+        double forward = -drive;
+
+        // Correct Mecanum equations for X-drive / Mecanum wheel rollers:
+        // Front Left:  forward + strafe + yaw
+        // Back Left:   forward - strafe + yaw
+        // Front Right: forward - strafe - yaw
+        // Back Right:  forward + strafe - yaw
+        frontLeftPower  = (forward + strafe + yaw) / denominator;
+        backLeftPower   = (forward - strafe + yaw) / denominator;
+        frontRightPower = (forward - strafe - yaw) / denominator;
+        backRightPower  = (forward + strafe - yaw) / denominator;
 
         if (frontleftmotor != null)  frontleftmotor.setPower(frontLeftPower);
         if (backleftmotor != null)   backleftmotor.setPower(backLeftPower);

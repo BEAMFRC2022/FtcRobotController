@@ -12,6 +12,7 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
@@ -39,9 +40,9 @@ public class BioBuzzTeleop extends LinearOpMode
     SimplifiedOdometryRobot robot = new SimplifiedOdometryRobot(this);
 
     // Shooter hardware and variables
-    private DcMotor shooterright;
-    private DcMotor shooterleft;
-    private double shooterPower = 0.5;
+    private DcMotorEx shooterright;
+    private DcMotorEx shooterleft;
+    private double shooterTargetRps = 19.0; // Default target speed for Yellow (19 RPS)
     private boolean wasDpadUp = false;
     private boolean wasDpadDown = false;
 
@@ -56,20 +57,20 @@ public class BioBuzzTeleop extends LinearOpMode
 
         // Safe initialization of shooter motors (prevents NullPointerException crashes)
         try {
-            shooterright = hardwareMap.get(DcMotor.class, "shooterright");
+            shooterright = hardwareMap.get(DcMotorEx.class, "shooterright");
         } catch (Exception e) {
             try {
-                shooterright = hardwareMap.get(DcMotor.class, "shooterrightAsDcMotor");
+                shooterright = hardwareMap.get(DcMotorEx.class, "shooterrightAsDcMotor");
             } catch (Exception ex) {
                 shooterright = null;
             }
         }
 
         try {
-            shooterleft = hardwareMap.get(DcMotor.class, "shooterleft");
+            shooterleft = hardwareMap.get(DcMotorEx.class, "shooterleft");
         } catch (Exception e) {
             try {
-                shooterleft = hardwareMap.get(DcMotor.class, "shooterleftAsDcMotor");
+                shooterleft = hardwareMap.get(DcMotorEx.class, "shooterleftAsDcMotor");
             } catch (Exception ex) {
                 shooterleft = null;
             }
@@ -78,11 +79,13 @@ public class BioBuzzTeleop extends LinearOpMode
         if (shooterright != null) {
             shooterright.setDirection(DcMotor.Direction.REVERSE);
             shooterright.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            shooterright.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         }
 
         if (shooterleft != null) {
             shooterleft.setDirection(DcMotor.Direction.FORWARD);
             shooterleft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            shooterleft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         }
 
         // Set telemetry transmission interval for smooth updates
@@ -246,27 +249,49 @@ public class BioBuzzTeleop extends LinearOpMode
                 }
             }
             
-            // Safe Shooter control (Gamepad 2 D-pad Up/Down for power, Y for shooting)
-            if (gamepad2.dpad_up && !wasDpadUp) {
-                shooterPower = Math.min(1.0, shooterPower + 0.1);
+            // Safe Shooter control (Gamepad 2: Hold Y for Yellow/19 RPS, Hold B for Nectar/21 RPS, D-pad Up/Down to trim)
+            if (gamepad2.b) {
+                shooterTargetRps = 21.0; // Nectar target speed
+            } else if (gamepad2.y) {
+                shooterTargetRps = 19.0; // Yellow target speed
+            } else if (gamepad2.dpad_up && !wasDpadUp) {
+                shooterTargetRps = Math.min(30.0, shooterTargetRps + 1.0);
             } else if (gamepad2.dpad_down && !wasDpadDown) {
-                shooterPower = Math.max(0.0, shooterPower - 0.1);
+                shooterTargetRps = Math.max(0.0, shooterTargetRps - 1.0);
             }
             wasDpadUp = gamepad2.dpad_up;
             wasDpadDown = gamepad2.dpad_down;
 
-            if (gamepad2.y) {
-                if (shooterleft != null) shooterleft.setPower(shooterPower);
-                if (shooterright != null) shooterright.setPower(shooterPower);
+            if (gamepad2.y || gamepad2.b) {
+                // Convert target RPS to motor power proportional control or velocity mode
+                // For REV encoders (approx 28-288 ticks/rev depending on motor), we can scale power to maintain synchronized speed:
+                // Or use setPower with a feedback loop. Let's map target RPS (e.g. 0 to 30) to motor power (0.0 to 1.0)
+                // while ensuring both wheels receive the exact same normalized power/speed command.
+                double shooterPowerCmd = shooterTargetRps / 30.0;
+                if (shooterleft != null) shooterleft.setPower(shooterPowerCmd);
+                if (shooterright != null) shooterright.setPower(shooterPowerCmd);
             } else {
                 if (shooterleft != null) shooterleft.setPower(0);
                 if (shooterright != null) shooterright.setPower(0);
             }
 
             // Driver Station Telemetry Output
+            double leftTicksPerSec = (shooterleft != null) ? shooterleft.getVelocity() : 0.0;
+            double rightTicksPerSec = (shooterright != null) ? shooterright.getVelocity() : 0.0;
+            
+            // Conversion: Encapsulating 3:1 gear ratio. 
+            // Standard REV Core Hex / HD Hex motors have varying counts per revolution at the output shaft.
+            // Assuming standard 28 ticks/rev encoder on the motor shaft * 3 (3:1 gear ratio) = 84 ticks per output shaft rev.
+            // (If using a different motor cartridge like 537.7 ticks/rev, adjust ticksPerRev accordingly).
+            double ticksPerRev = 84.0; 
+            double leftRps = leftTicksPerSec / ticksPerRev;
+            double rightRps = rightTicksPerSec / ticksPerRev;
+
             telemetry.addData("Version", VERSION);
             telemetry.addData("Drive Mode", currentMode);
-            telemetry.addData("Shooter Power", "%.2f", shooterPower);
+            telemetry.addData("Shooter Target", "%.1f RPS", shooterTargetRps);
+            telemetry.addData("Shooter Left (RPS)", "%.1f", leftRps);
+            telemetry.addData("Shooter Right (RPS)", "%.1f", rightRps);
             telemetry.addData("Drive Motors (FL, BL, FR, BR)", "%.2f, %.2f, %.2f, %.2f", 
                     robot.frontLeftPower, robot.backLeftPower, robot.frontRightPower, robot.backRightPower);
             telemetry.addData("Drive Sticks (Y, X, Yaw)", "%.2f, %.2f, %.2f", drive, strafe, yaw);
