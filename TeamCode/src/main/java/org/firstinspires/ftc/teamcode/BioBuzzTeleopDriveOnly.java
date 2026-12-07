@@ -130,7 +130,9 @@ public class BioBuzzTeleopDriveOnly extends LinearOpMode {
                     double Kp_drive = config.kpDrive; 
                     double Kp_turn  = config.kpTurn;  
                     
-                    drive = Range.clip((ty - targetTy) * Kp_drive, -config.maxAutoSpeed, config.maxAutoSpeed);
+                    // Inverted sign: if ty < targetTy (too close), drive back (positive drive). 
+                    // If ty > targetTy (too far), drive forward (negative drive).
+                    drive = Range.clip((targetTy - ty) * Kp_drive, -config.maxAutoSpeed, config.maxAutoSpeed);
                     yaw   = Range.clip(-tx * Kp_turn, -config.maxAutoSpeed, config.maxAutoSpeed);
                     
                     autoHeading = false;

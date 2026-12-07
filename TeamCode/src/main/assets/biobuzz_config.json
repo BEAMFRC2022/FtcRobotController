@@ -1,6 +1,6 @@
 {
   "camera_position": "front",
-  "target_ty": 6.0,
+  "target_ty": 9.6,
   "kp_turn": 0.02,
   "kp_drive": 0.012,
   "max_auto_speed": 0.35,

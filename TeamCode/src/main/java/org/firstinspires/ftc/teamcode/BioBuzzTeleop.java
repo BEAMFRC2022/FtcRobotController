@@ -177,8 +177,8 @@ public class BioBuzzTeleop extends LinearOpMode
                     double Kp_drive = 0.012; // Reduced drive gain for precise alignment without overshooting
                     double Kp_turn  = 0.02;  // Reduced turn gain for precise alignment
                     
-                    // Capped at 35% max power while Button A is held to prevent overshooting
-                    drive = Range.clip((ty - targetTy) * Kp_drive, -0.35, 0.35);
+                    // Inverted sign: (targetTy - ty) so robot drives forward when too far and backward when too close
+                    drive = Range.clip((targetTy - ty) * Kp_drive, -0.35, 0.35);
                     yaw   = Range.clip(-tx * Kp_turn, -0.35, 0.35);
                     
                     autoHeading = false;
