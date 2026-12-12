@@ -249,12 +249,8 @@ public class BioBuzzTeleop extends LinearOpMode
                 }
             }
             
-            // Safe Shooter control (Gamepad 2: Hold Y for Yellow/19 RPS, Hold B for Nectar/21 RPS, D-pad Up/Down to trim)
-            if (gamepad2.b) {
-                shooterTargetRps = 21.0; // Nectar target speed
-            } else if (gamepad2.y) {
-                shooterTargetRps = 19.0; // Yellow target speed
-            } else if (gamepad2.dpad_up && !wasDpadUp) {
+            // Safe Shooter control (Gamepad 2: D-pad Up/Down to trim speed target, Y or B to shoot at active speed)
+            if (gamepad2.dpad_up && !wasDpadUp) {
                 shooterTargetRps = Math.min(30.0, shooterTargetRps + 1.0);
             } else if (gamepad2.dpad_down && !wasDpadDown) {
                 shooterTargetRps = Math.max(0.0, shooterTargetRps - 1.0);
@@ -263,10 +259,6 @@ public class BioBuzzTeleop extends LinearOpMode
             wasDpadDown = gamepad2.dpad_down;
 
             if (gamepad2.y || gamepad2.b) {
-                // Convert target RPS to motor power proportional control or velocity mode
-                // For REV encoders (approx 28-288 ticks/rev depending on motor), we can scale power to maintain synchronized speed:
-                // Or use setPower with a feedback loop. Let's map target RPS (e.g. 0 to 30) to motor power (0.0 to 1.0)
-                // while ensuring both wheels receive the exact same normalized power/speed command.
                 double shooterPowerCmd = shooterTargetRps / 30.0;
                 if (shooterleft != null) shooterleft.setPower(shooterPowerCmd);
                 if (shooterright != null) shooterright.setPower(shooterPowerCmd);
