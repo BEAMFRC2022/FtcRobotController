@@ -46,9 +46,10 @@ public class SimplifiedOdometryRobot {
             backleftmotor   = myOpMode.hardwareMap.get(DcMotor.class, "backleftmotor");
             frontleftmotor  = myOpMode.hardwareMap.get(DcMotor.class, "frontleftmotor");
 
-            frontleftmotor.setDirection(DcMotor.Direction.FORWARD);
+            // Front motors reversed due to 90-degree gearbox addition
+            frontleftmotor.setDirection(DcMotor.Direction.REVERSE);
             backleftmotor.setDirection(DcMotor.Direction.FORWARD);
-            frontrightmotor.setDirection(DcMotor.Direction.REVERSE);
+            frontrightmotor.setDirection(DcMotor.Direction.FORWARD);
             backrightmotor.setDirection(DcMotor.Direction.REVERSE);
 
             frontleftmotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
